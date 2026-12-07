@@ -1,0 +1,35 @@
+# Home Assistant Voice PE: stock firmware + a "Hey Nabu" wake word.
+#
+# Builds on the official factory config (same device name, same API encryption
+# behaviour, so Home Assistant keeps its existing connection) and appends one
+# extra on-device microWakeWord model. Pick it in HA under the device's
+# "Wake word" select.
+#
+# Build:  esphome compile firmware/home-assistant-voice-hey-nabu.yaml
+# Flash:  esphome upload firmware/home-assistant-voice-hey-nabu.yaml --device <device-ip>
+# Revert: reinstall stock firmware from https://esphome.github.io/home-assistant-voice-pe/
+#
+# Model: community-trained, MIT, by Tater Totterson (microWakeWord v2 format).
+# Vendored in models/ from
+#   https://github.com/TaterTotterson/Tater-Wake-Words/tree/740bd31af8f28b1700daf49c36444d278715d298/microWakeWordsV1
+#   hey_nabu.tflite sha256 0e78215f1691d215384e9456097a568a6555c783253ab4de1f27a6c90ec58fb3
+# Only change: the manifest's wake_word label "hey_nabu" -> "Hey Nabu" (what HA shows).
+# It is NOT covered by the firmware's sensitivity select (that script only tunes
+# the three stock models) and NOT by HA 2026.12's server-side wake word verification.
+#
+# In HA, the device's firmware update entity shows the official release as an
+# update; installing it reverts to stock (drops Hey Nabu). 26.9.0 was skipped.
+
+packages:
+  # Official firmware, pinned to the commit this was built and tested from
+  # (dev branch, 2026-12-03, just after the 26.11.0 beta). Bump `ref` to rebase.
+  stock:
+    url: https://github.com/esphome/home-assistant-voice-pe
+    ref: a0e98ab0359a3c788ee96d0fff6289c5c095547c
+    files: [home-assistant-voice.factory.yaml]
+    refresh: 1d
+
+micro_wake_word:
+  models:
+    - model: models/hey_nabu.json
+      id: hey_nabu

@@ -1,0 +1,12 @@
+# Upstream clones live here for reading; they are not part of this repo
+src/
+
+# ESPHome build output and secrets
+.esphome/
+**/.esphome/
+secrets.yaml
+
+# Local STT test data (models are ~500 MB each)
+stt-test/
+
+.DS_Store
