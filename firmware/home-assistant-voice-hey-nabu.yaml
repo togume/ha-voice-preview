@@ -24,11 +24,12 @@
 # update; installing it reverts to stock (drops Hey Nabu). 26.9.0 was skipped.
 
 packages:
-  # Official firmware, pinned to the commit this was built and tested from
-  # (dev branch, 2026-12-03, just after the 26.11.0 beta). Bump `ref` to rebase.
+  # Official firmware, pinned to the latest stable release. The dev branch
+  # (a0e98ab, wake word audio) was tried and made no difference for Hey Nabu,
+  # because HA only requests wake word audio for words it can verify.
   stock:
     url: https://github.com/esphome/home-assistant-voice-pe
-    ref: a0e98ab0359a3c788ee96d0fff6289c5c095547c
+    ref: 26.9.0
     files: [home-assistant-voice.factory.yaml]
     refresh: 1d
 
