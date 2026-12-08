@@ -9,27 +9,91 @@
 # Flash:  esphome upload firmware/home-assistant-voice-hey-nabu.yaml --device <device-ip>
 # Revert: reinstall stock firmware from https://esphome.github.io/home-assistant-voice-pe/
 #
-# Model: community-trained, MIT, by Tater Totterson (microWakeWord v2 format).
-# Vendored in models/ from
+# Model: our own, trained with training/ (OHF-Voice/micro-wake-word) on synthetic
+# voices plus this household's recordings: models/hey_nabu_own.{tflite,json}.
+# To roll back to the community model, point `model:` at models/hey_nabu.json.
+#
+# Community model (kept for rollback): MIT, by Tater Totterson, vendored from
 #   https://github.com/TaterTotterson/Tater-Wake-Words/tree/740bd31af8f28b1700daf49c36444d278715d298/microWakeWordsV1
 #   hey_nabu.tflite sha256 0e78215f1691d215384e9456097a568a6555c783253ab4de1f27a6c90ec58fb3
 # Only change: the manifest's wake_word label "hey_nabu" -> "Hey Nabu" (what HA shows).
 # It is NOT covered by the firmware's sensitivity select (that script only tunes
 # the three stock models) and NOT by HA 2026.12's server-side wake word verification.
 #
+# Pre-roll: commands can follow "Hey Nabu" in one breath. See components/README.md.
+# Wake sound is best left off: the chime plays over the command and the echo
+# canceller then garbles it.
+#
 # In HA, the device's firmware update entity shows the official release as an
-# update; installing it reverts to stock (drops Hey Nabu). 26.9.0 was skipped.
+# update; installing it reverts to stock (drops Hey Nabu and pre-roll).
+#
+# After flashing a retrained model, check the "Hey Nabu threshold" number: a
+# restored value overrides the new manifest's cutoff.
 
 packages:
-  # Official firmware, pinned to the commit this was built and tested from
-  # (dev branch, 2026-12-03, just after the 26.11.0 beta). Bump `ref` to rebase.
+  # Official firmware, dev branch (2026-12-03), because it carries ESPHome's
+  # wake word audio buffering, which our pre-roll patch (components/) builds on.
+  # Bumping this ref: it also pins api/micro_wake_word/voice_assistant to an
+  # ESPHome commit (92723c9 at a0e98ab). components/voice_assistant must be
+  # re-copied from that same commit and re-patched; see components/README.md.
   stock:
     url: https://github.com/esphome/home-assistant-voice-pe
     ref: a0e98ab0359a3c788ee96d0fff6289c5c095547c
     files: [home-assistant-voice.factory.yaml]
     refresh: 1d
 
+# Pre-roll: a patched voice_assistant (from the same ESPHome commit the dev
+# firmware pins) that always buffers microphone audio and replays what was said
+# after the wake word, so "Hey Nabu turn on the lights" works in one breath.
+# See components/voice_assistant (search for "pre-roll").
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [voice_assistant]
+
 micro_wake_word:
   models:
-    - model: models/hey_nabu.json
+    - model: models/hey_nabu_own.json
       id: hey_nabu
+
+# Live threshold for the Hey Nabu model, in Home Assistant (device config).
+# Every detection logs its average and peak score at DEBUG level. Kept across
+# reboots (a restored value overrides the manifest's cutoff).
+number:
+  - platform: template
+    id: hey_nabu_threshold
+    name: Hey Nabu threshold
+    icon: mdi:tune-vertical
+    entity_category: config
+    min_value: 0.30
+    max_value: 0.99
+    step: 0.01
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 0.9
+    on_value:
+      - lambda: |-
+          id(hey_nabu).set_probability_cutoff(static_cast<uint8_t>(x * 255.0f));
+          ESP_LOGI("hey_nabu", "Threshold set to %.2f", x);
+  # How much audio from before the wake word detection is replayed as the start
+  # of the command (detection lands a little after the command has started).
+  # Too low clips the first word; too high adds the end of "Nabu" to the text.
+  - platform: template
+    id: preroll_margin
+    name: Pre-roll margin
+    icon: mdi:rewind
+    entity_category: config
+    unit_of_measurement: ms
+    min_value: 0
+    max_value: 1000
+    step: 50
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: 800
+    on_value:
+      - lambda: |-
+          id(va).set_preroll_margin(static_cast<uint32_t>(x));
+          ESP_LOGI("hey_nabu", "Pre-roll margin set to %.0f ms", x);

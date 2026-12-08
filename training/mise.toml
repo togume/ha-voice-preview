@@ -1,0 +1,6 @@
+# Runtimes for the Hey Nabu microWakeWord training pipeline.
+# Python 3.10: the version upstream's notebooks/basic_training_notebook.ipynb asks for
+# ("You should use Python 3.10"); setup.py requires >=3.10.
+[tools]
+python = "3.10"
+uv = "0.13.13"

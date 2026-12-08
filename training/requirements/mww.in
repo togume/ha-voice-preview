@@ -1,0 +1,16 @@
+# microWakeWord training env (Python 3.10). Compiled to mww.lock.txt with `uv pip compile`.
+# Upstream package, pinned by the tarball checked out at $DATA/src/micro-wake-word (see train_hey_nabu.sh).
+# Editable, as in the notebook (`pip install -e`): microwakeword/audio and layers have no __init__.py,
+# so a regular install drops them.
+-e ${MWW_SRC}
+# Upstream fixed TF 2.21 + NumPy 2 compatibility in ed8d225; stay on the version it was fixed for.
+tensorflow==2.21.*
+# datasets>=4 decodes Audio via torchcodec (needs torch + FFmpeg libs); upstream Clips() was written for the
+# soundfile/librosa decoder in datasets 3.x.
+datasets[audio]>=3.0,<4
+# Same fork the notebook installs: unpins attrs (audio-metadata 0.11.1 pins attrs<19.4).
+audio-metadata @ https://github.com/whatsnowplaying/audio-metadata/archive/d4ebb238e6a401bb1a5aaaac60c9e2b3cb30929f.tar.gz
+huggingface_hub
+pyyaml
+# upstream train.py writes tf.summary scalars; TF 2.21 no longer depends on tensorboard.
+tensorboard
