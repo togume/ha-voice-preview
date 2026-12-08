@@ -20,12 +20,22 @@
 # It is NOT covered by the firmware's sensitivity select (that script only tunes
 # the three stock models) and NOT by HA 2026.12's server-side wake word verification.
 #
+# Pre-roll: commands can follow "Hey Nabu" in one breath. See components/README.md.
+# Wake sound is best left off: the chime plays over the command and the echo
+# canceller then garbles it.
+#
 # In HA, the device's firmware update entity shows the official release as an
-# update; installing it reverts to stock (drops Hey Nabu). 26.9.0 was skipped.
+# update; installing it reverts to stock (drops Hey Nabu and pre-roll).
+#
+# After flashing a retrained model, check the "Hey Nabu threshold" number: a
+# restored value overrides the new manifest's cutoff.
 
 packages:
   # Official firmware, dev branch (2026-12-03), because it carries ESPHome's
   # wake word audio buffering, which our pre-roll patch (components/) builds on.
+  # Bumping this ref: it also pins api/micro_wake_word/voice_assistant to an
+  # ESPHome commit (92723c9 at a0e98ab). components/voice_assistant must be
+  # re-copied from that same commit and re-patched; see components/README.md.
   stock:
     url: https://github.com/esphome/home-assistant-voice-pe
     ref: a0e98ab0359a3c788ee96d0fff6289c5c095547c
@@ -77,7 +87,7 @@ number:
     entity_category: config
     unit_of_measurement: ms
     min_value: 0
-    max_value: 1500
+    max_value: 1000
     step: 50
     mode: box
     optimistic: true

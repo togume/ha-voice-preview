@@ -49,7 +49,7 @@ training/train_hey_nabu.sh features train export verify   # any subset of stages
 | `augment` | Build the RIR, AudioSet and FMA 16 kHz corpora, unzip the negative features, write 3 augmented preview clips |
 | `features` | Write augmented spectrogram mmaps for the generated sets and your recordings |
 | `train` | Run upstream `microwakeword.model_train_eval` with the notebook's exact flags (mixednet). It trains, converts to a quantized streaming tflite and tests it |
-| `export` | Plot the validation curve, choose `probability_cutoff`, measure the tensor arena, write `export/hey_nabu.tflite` and `hey_nabu.json` |
+| `export` | Plot the validation curve, choose `probability_cutoff`, measure the tensor arena, write `export/hey_nabu_own.tflite` and `hey_nabu_own.json` |
 | `verify` | Run `esphome config` on a temp copy of `firmware/home-assistant-voice-hey-nabu.yaml` that points at the exported model under a temp name. No compile, no flash |
 
 All settings are in `config/hey_nabu.yaml`. Notebook defaults are kept, and additions are marked `ADDED`.
@@ -84,8 +84,11 @@ With no recordings, those feature sets are skipped. The smoke run uses a generat
 It picks the lowest cutoff with FAPH <= `export.target_faph` (0.5). The whole curve goes to
 `export/validation_curve.txt` and `metrics.json`.
 
-Note: `firmware/home-assistant-voice-hey-nabu.yaml` sets `probability_cutoff: 0.5` on the model entry,
-and that overrides the manifest. To use the exported cutoff, drop that line or set it to the exported value.
+Note: the firmware's "Hey Nabu threshold" number (restored across reboots) overrides the manifest's
+cutoff. After flashing a retrained model, set that number to the exported cutoff.
+
+Note: the ASR filter (`scripts/filter_positives.py`) is not yet a pipeline stage. Re-running `generate`
+after filtering regenerates the unfiltered set; run the filter again after `generate`.
 
 ## Wall time (M3 Max, measured 2026-12-08)
 

@@ -455,10 +455,16 @@ void VoiceAssistant::loop() {
         // detection (plus a small margin for detection latency) and send it as ordinary command audio.
         // Without a detection (button press, continued conversation) the buffer is emptied as before.
         const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
-        const size_t preroll_bytes =
-            this->start_with_detection_
-                ? ((millis() - this->detection_.detected_at) + this->preroll_margin_ms_) * bytes_per_ms
-                : 0;
+        // Clamped to the configured buffer duration, so at least the ring buffer's headroom stays free
+        // for live audio while HA starts the run (a full ring drops the newest audio, not the oldest).
+        uint32_t preroll_ms =
+            this->start_with_detection_ ? (millis() - this->detection_.detected_at) + this->preroll_margin_ms_ : 0;
+        if (preroll_ms > this->wake_word_audio_buffer_duration_) {
+          ESP_LOGW(TAG, "Pre-roll: %" PRIu32 " ms requested, clamped to %" PRIu32 " ms", preroll_ms,
+                   this->wake_word_audio_buffer_duration_);
+          preroll_ms = this->wake_word_audio_buffer_duration_;
+        }
+        const size_t preroll_bytes = preroll_ms * bytes_per_ms;
         const size_t buffered = trim_audio_source(this->audio_source_.get(), this->ring_buffer_, preroll_bytes);
         trim_audio_source(this->audio_source2_.get(), this->ring_buffer2_, preroll_bytes);
         if (this->start_with_detection_) {
@@ -1428,6 +1434,17 @@ const Configuration &VoiceAssistant::get_configuration() {
 
 #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
 void VoiceAssistant::update_wake_word_audio_() {
+#ifdef USE_MICRO_WAKE_WORD_VAD
+  // Pre-roll patch: the VAD model blocks true detections at the lower cutoffs HA uses when it verifies,
+  // so it is off only while HA verifies. Checked every loop, since HA can switch verification on or off
+  // while buffering stays on (pre-roll), which the early return below would skip.
+  const bool vad_wanted = !this->is_wake_word_audio_active();
+  if (vad_wanted != this->vad_enabled_) {
+    this->micro_wake_word_->set_vad_enabled(vad_wanted);
+    this->vad_enabled_ = vad_wanted;
+  }
+#endif
+
   const bool active = this->is_preroll_buffering_wanted();
   if (active == this->wake_word_audio_buffering_) {
     return;
@@ -1460,11 +1477,6 @@ void VoiceAssistant::update_wake_word_audio_() {
     ESP_LOGD(TAG, "Stopped buffering wake word audio");
   }
   this->wake_word_audio_buffering_ = active;
-
-#ifdef USE_MICRO_WAKE_WORD_VAD
-  // The VAD model blocks true detections at the lower cutoffs (only used when HA verifies)
-  this->micro_wake_word_->set_vad_enabled(!this->is_wake_word_audio_active());
-#endif
 }
 
 void VoiceAssistant::clear_wake_word_verdict_() { this->cancel_timeout(WAKE_WORD_VERDICT_TIMEOUT_ID); }

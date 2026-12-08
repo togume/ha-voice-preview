@@ -13,3 +13,7 @@ stt-test/
 
 # Claude Code worktrees
 .claude/
+
+# Python bytecode
+__pycache__/
+*.pyc

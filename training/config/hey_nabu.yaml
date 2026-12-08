@@ -11,7 +11,7 @@ wake_word: "Hey Nabu"
 author: "ha-voice-preview (trained with OHF-Voice/micro-wake-word)"
 website: "https://github.com/OHF-Voice/micro-wake-word"
 trained_languages: ["en"]
-model_basename: hey_nabu
+model_basename: hey_nabu_own
 
 generation:
   # piper-sample-generator text input: one phrase per line, cycled per sample.

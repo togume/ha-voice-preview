@@ -16,8 +16,12 @@ m["model"] = sys.argv[3]
 json.dump(m, open(sys.argv[2], "w"), indent=2)
 EOF
 YAML="$WORK/$(basename "${FW%.yaml}")-candidate.yaml"
-grep -q 'model: models/hey_nabu.json' "$FW" || { echo "firmware YAML no longer references models/hey_nabu.json"; exit 1; }
-sed "s#model: models/hey_nabu.json#model: models/$NAME.json#" "$FW" > "$YAML"
+# The Hey Nabu model line, whichever model it currently points at (hey_nabu.json, hey_nabu_own.json, ...)
+MODEL_RE='model: models/hey_nabu[A-Za-z0-9_]*\.json'
+grep -qE "$MODEL_RE" "$FW" || { echo "firmware YAML has no 'model: models/hey_nabu*.json' line"; exit 1; }
+sed -E "s#$MODEL_RE#model: models/$NAME.json#" "$FW" > "$YAML"
+# Local external_components (the pre-roll patch) resolve relative to the YAML
+if [ -d "$(dirname "$FW")/components" ]; then cp -R "$(dirname "$FW")/components" "$WORK/"; fi
 echo "[verify] $YAML -> models/$NAME.json"
 diff <(sed 's/^/  /' "$FW") <(sed 's/^/  /' "$YAML") || true
 

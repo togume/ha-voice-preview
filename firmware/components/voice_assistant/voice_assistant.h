@@ -426,6 +426,7 @@ class VoiceAssistant final : public Component {
   bool wake_word_audio_requested_{false};
   bool always_buffer_{true};       // ha-voice-preview pre-roll patch
   uint32_t preroll_margin_ms_{800};  // audio replayed from before the detection (detection lags the command)
+  bool vad_enabled_{false};          // last value sent to micro_wake_word; false forces the first update
   bool wake_word_audio_buffering_{false};
   bool start_with_detection_{false};
   bool streaming_before_response_{false};

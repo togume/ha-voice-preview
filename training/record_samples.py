@@ -73,7 +73,9 @@ def record():
 def save(folder, label, audio):
     d = DATA / folder
     d.mkdir(parents=True, exist_ok=True)
-    n = len(list(d.glob(f"{label}_*.wav")))
+    # Next free index (not the count), so deleting a bad take never overwrites another
+    taken = [int(p.stem.rsplit("_", 1)[1]) for p in d.glob(f"{label}_*.wav") if p.stem.rsplit("_", 1)[1].isdigit()]
+    n = max(taken, default=-1) + 1
     path = d / f"{label}_{n:03d}.wav"
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
