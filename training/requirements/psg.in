@@ -1,0 +1,4 @@
+# piper-sample-generator env (Python 3.10). Compiled to psg.lock.txt with `uv pip compile`.
+# Pinned source tarball at $DATA/src/piper-sample-generator; piper_train/ (needed to unpickle the
+# LibriTTS-R generator) is not packaged by its pyproject, so the source dir is also put on PYTHONPATH.
+-e ${PSG_SRC}

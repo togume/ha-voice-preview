@@ -5,8 +5,8 @@ Run:
 
 Each take: a prompt on screen, a short beep, then 2.0 s of recording.
 Clips are saved as 16 kHz mono 16-bit WAV under
-  ../ha-voice-preview-training/user/positive/   ("Hey Nabu" takes)
-  ../ha-voice-preview-training/user/negative/   (near-misses and room audio)
+  $HEY_NABU_DATA/user/positive/   ("Hey Nabu" takes)
+  $HEY_NABU_DATA/user/negative/   (near-misses and room audio)
 Uses the "MacBook Pro Microphone" by default (a room mic, closer to how the
 Voice PE hears you than a headset or lapel mic). Override with HN_MIC="<name part>".
 Re-running adds more clips (numbering continues). Ctrl-C stops any time;
@@ -25,7 +25,7 @@ RATE = 16000
 CLIP_S = 2.0
 ROOT = Path(__file__).resolve().parents[1]
 # Data lives outside the repo (next to it), matching the training pipeline.
-DATA = Path(os.environ.get("HN_DATA", "/Users/togume/Projects/oss_projects/ha-voice-preview-training")) / "user"
+DATA = Path(os.environ.get("HEY_NABU_DATA", Path.home() / "Projects/oss_projects/ha-voice-preview-training")) / "user"
 
 # (folder, label, takes, instruction)
 POSITIVE = [

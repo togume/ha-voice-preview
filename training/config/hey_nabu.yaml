@@ -1,0 +1,148 @@
+# Hey Nabu microWakeWord pipeline config.
+#
+# Everything defaults to upstream's notebooks/basic_training_notebook.ipynb (OHF-Voice/micro-wake-word
+# @ 4665173). Additions over the notebook are marked "ADDED". The `training` section is upstream's own
+# training_parameters.yaml schema; scripts/pipeline_config.py renders it into <run>/training_parameters.yaml
+# with absolute paths, dropping feature sets that have no data (e.g. no user recordings yet).
+#
+# Profiles: `full` is this file as-is; `smoke` deep-merges `profiles.smoke` on top.
+
+wake_word: "Hey Nabu"
+author: "ha-voice-preview (trained with OHF-Voice/micro-wake-word)"
+website: "https://github.com/OHF-Voice/micro-wake-word"
+trained_languages: ["en"]
+model_basename: hey_nabu
+
+generation:
+  # piper-sample-generator text input: one phrase per line, cycled per sample.
+  # Checked with espeak-ng (piper's phonemizer): all four give /hˈeɪ nˈɑːbuː/ (or nˈɑː bˈuː).
+  # "hey naboo" was dropped: espeak reads it /nˈæbuː/ ("nab-oo").
+  positive_phrases:
+    - "hey nabu"
+    - "hey, nabu"
+    - "hey nah boo"
+    - "hey nahboo"
+  # ADDED: hard negatives (confusable phrases), generated the same way and trained as negatives.
+  nearmiss_phrases:
+    - "okay nabu"
+    - "ok nabu"
+    - "nabu"
+    - "nah boo"
+    - "hey buddy"
+    - "hey nana"
+    - "hey now"
+    - "hey google"
+    - "hey siri"
+    - "a new"
+    - "hey you"
+    - "hey mabu"
+    - "hey noob"
+    - "hey neighbor"
+    - "hey jarvis"
+  positive_samples: 1000     # notebook: --max-samples 1000
+  nearmiss_samples: 2000     # ~130 per near-miss phrase
+  batch_size: 100            # notebook: --batch-size 100
+  # piper-sample-generator README: keep below 904 (LibriTTS-R speakers); later speakers cause artifacts.
+  max_speakers: 800
+
+augmentation:                # notebook's Augmentation(...) settings
+  augmentation_duration_s: 3.2
+  augmentation_probabilities:
+    SevenBandParametricEQ: 0.1
+    TanhDistortion: 0.1
+    PitchShift: 0.1
+    BandStopFilter: 0.1
+    AddColorNoise: 0.1
+    AddBackgroundNoise: 0.75
+    Gain: 1.0
+    RIR: 0.5
+  impulse_dirs: [mit_rirs]                       # under <data>/augmentation/
+  background_dirs: [fma_16k, audioset_16k]       # under <data>/augmentation/
+  background_min_snr_db: -5
+  background_max_snr_db: 10
+  min_jitter_s: 0.195
+  max_jitter_s: 0.205
+
+features:                    # notebook's Clips(...) / SpectrogramGeneration(...) settings
+  random_split_seed: 10
+  split_count: 0.1           # 10% validation + 10% testing
+  train_repetition: 2
+  slide_frames: 10
+  step_ms: 10
+  # ADDED: user recordings (16 kHz mono 16-bit WAV) in <user_dir>/positive and <user_dir>/negative.
+  user:
+    positive_holdout_fraction: 0.2   # held out of training; used for validation/testing + reported separately
+    positive_train_repetition: 10    # augmented copies of each training take (oversampling at feature level)
+    negative_holdout_fraction: 0.2
+    negative_train_repetition: 4
+    holdout_seed: 1234
+
+# Upstream training_parameters.yaml (notebook values), plus the ADDED feature sets.
+# `features_dir` is relative to the run dir (or <data> when it starts with "data:").
+training:
+  window_step_ms: 10
+  train_dir: trained
+  features:
+    - {name: positive, features_dir: features/positive, sampling_weight: 2.0, penalty_weight: 1.0, truth: true, truncation_strategy: truncate_start, type: mmap}
+    # ADDED: user "Hey Nabu" takes. Oversampled via sampling_weight + feature repetition, misses cost 2x.
+    - {name: user_positive, features_dir: features/user_positive, sampling_weight: 1.0, penalty_weight: 2.0, truth: true, truncation_strategy: truncate_start, type: mmap}
+    # ADDED: piper near-miss phrases (hard negatives).
+    - {name: nearmiss, features_dir: features/nearmiss, sampling_weight: 3.0, penalty_weight: 2.0, truth: false, truncation_strategy: truncate_start, type: mmap}
+    # ADDED: user near-miss phrases and room audio.
+    - {name: user_negative, features_dir: features/user_negative, sampling_weight: 1.0, penalty_weight: 2.0, truth: false, truncation_strategy: random, type: mmap}
+    - {name: speech, features_dir: "data:negative_datasets/speech", sampling_weight: 10.0, penalty_weight: 1.0, truth: false, truncation_strategy: random, type: mmap}
+    - {name: dinner_party, features_dir: "data:negative_datasets/dinner_party", sampling_weight: 10.0, penalty_weight: 1.0, truth: false, truncation_strategy: random, type: mmap}
+    - {name: no_speech, features_dir: "data:negative_datasets/no_speech", sampling_weight: 5.0, penalty_weight: 1.0, truth: false, truncation_strategy: random, type: mmap}
+    # Only used for validation_ambient/testing_ambient (false accepts per hour)
+    - {name: dinner_party_eval, features_dir: "data:negative_datasets/dinner_party_eval", sampling_weight: 0.0, penalty_weight: 1.0, truth: false, truncation_strategy: split, type: mmap}
+  training_steps: [10000]
+  positive_class_weight: [1]
+  negative_class_weight: [20]
+  learning_rates: [0.001]
+  batch_size: 128
+  time_mask_max_size: [0]
+  time_mask_count: [0]
+  freq_mask_max_size: [0]
+  freq_mask_count: [0]
+  eval_step_interval: 500
+  clip_duration_ms: 1500
+  target_minimization: 0.9
+  minimization_metric: null
+  maximization_metric: average_viable_recall
+
+# Notebook's model_train_eval invocation (after the training config flag).
+model_args:
+  - mixednet
+  - --pointwise_filters=64,64,64,64
+  - --repeat_in_block=1,1,1,1
+  - --mixconv_kernel_sizes=[5], [7,11], [9,15], [23]
+  - --residual_connection=0,0,0,0
+  - --first_conv_filters=32
+  - --first_conv_kernel_size=5
+  - --stride=3
+
+export:
+  # probability_cutoff = lowest cutoff whose false accepts/hour on the ambient validation set
+  # (dinner_party_eval) is <= target_faph, evaluated with the quantized streaming .tflite exactly like
+  # upstream's test.tflite_streaming_model_roc (5-slice moving average, 25-slice cooldown).
+  target_faph: 0.5
+  sliding_window_size: 5     # ESPHome micro_wake_word averages this many probabilities
+  feature_step_size: 10
+  # Same as the stock v2 manifests' order of magnitude (okay_nabu: 26080; repo reference model: 30000).
+  # Replaced by a measured value if the tflite-micro runtime is available (see scripts/export.py).
+  tensor_arena_size: 30000
+  minimum_esphome_version: "2024.7.0"
+
+profiles:
+  smoke:
+    generation:
+      positive_samples: 120
+      nearmiss_samples: 75
+      batch_size: 25
+    features:
+      user:
+        positive_train_repetition: 3
+        negative_train_repetition: 2
+    training:
+      training_steps: [400]
+      eval_step_interval: 100
