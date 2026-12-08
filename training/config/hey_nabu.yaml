@@ -39,8 +39,8 @@ generation:
     - "hey noob"
     - "hey neighbor"
     - "hey jarvis"
-  positive_samples: 1000     # notebook: --max-samples 1000
-  nearmiss_samples: 2000     # ~130 per near-miss phrase
+  positive_samples: 5000     # notebook: 1000; raised 2026-12-08 (generation is cheap, more voices = better generalization)
+  nearmiss_samples: 6000     # ~400 per near-miss phrase
   batch_size: 100            # notebook: --batch-size 100
   # piper-sample-generator README: keep below 904 (LibriTTS-R speakers); later speakers cause artifacts.
   max_speakers: 800
@@ -95,7 +95,7 @@ training:
     - {name: no_speech, features_dir: "data:negative_datasets/no_speech", sampling_weight: 5.0, penalty_weight: 1.0, truth: false, truncation_strategy: random, type: mmap}
     # Only used for validation_ambient/testing_ambient (false accepts per hour)
     - {name: dinner_party_eval, features_dir: "data:negative_datasets/dinner_party_eval", sampling_weight: 0.0, penalty_weight: 1.0, truth: false, truncation_strategy: split, type: mmap}
-  training_steps: [10000]
+  training_steps: [20000]   # notebook: 10000; doubled for the larger dataset
   positive_class_weight: [1]
   negative_class_weight: [20]
   learning_rates: [0.001]
