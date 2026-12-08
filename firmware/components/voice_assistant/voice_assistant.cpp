@@ -45,7 +45,6 @@ static const uint32_t AUDIO_CHANNEL_STALL_TIMEOUT_MS = 2000;
 #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
 // Room for live audio while the buffered audio is sent
 static constexpr uint32_t WAKE_WORD_AUDIO_HEADROOM_MS = 1000;
-static constexpr uint32_t PREROLL_MARGIN_MS = 500;  // ha-voice-preview pre-roll patch: detection lands ~0.1-0.4 s after the command starts
 static constexpr uint32_t WAKE_WORD_DETECTION_MAX_AGE_MS = 1000;
 
 static size_t trim_audio_source(audio::RingBufferAudioSource *source,
@@ -458,7 +457,7 @@ void VoiceAssistant::loop() {
         const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
         const size_t preroll_bytes =
             this->start_with_detection_
-                ? ((millis() - this->detection_.detected_at) + PREROLL_MARGIN_MS) * bytes_per_ms
+                ? ((millis() - this->detection_.detected_at) + this->preroll_margin_ms_) * bytes_per_ms
                 : 0;
         const size_t buffered = trim_audio_source(this->audio_source_.get(), this->ring_buffer_, preroll_bytes);
         trim_audio_source(this->audio_source2_.get(), this->ring_buffer2_, preroll_bytes);

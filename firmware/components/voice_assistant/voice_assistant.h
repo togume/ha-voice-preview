@@ -230,6 +230,11 @@ class VoiceAssistant final : public Component {
     this->always_buffer_ = always_buffer;
 #endif
   }
+  void set_preroll_margin(uint32_t margin_ms) {
+#ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
+    this->preroll_margin_ms_ = margin_ms;
+#endif
+  }
 
   void set_noise_suppression_level(uint8_t noise_suppression_level) {
     this->noise_suppression_level_ = noise_suppression_level;
@@ -419,7 +424,8 @@ class VoiceAssistant final : public Component {
   bool udp_socket_running_{false};
 #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
   bool wake_word_audio_requested_{false};
-  bool always_buffer_{true};  // ha-voice-preview pre-roll patch
+  bool always_buffer_{true};       // ha-voice-preview pre-roll patch
+  uint32_t preroll_margin_ms_{800};  // audio replayed from before the detection (detection lags the command)
   bool wake_word_audio_buffering_{false};
   bool start_with_detection_{false};
   bool streaming_before_response_{false};
