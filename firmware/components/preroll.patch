@@ -1,6 +1,6 @@
 --- a/voice_assistant/voice_assistant.h
 +++ b/voice_assistant/voice_assistant.h
-@@ -212,8 +212,29 @@
+@@ -212,8 +212,32 @@
      return this->wake_word_audio_requested_ && (this->api_client_ != nullptr);
  #else
      return false;
@@ -27,16 +27,20 @@
 +    this->preroll_margin_ms_ = margin_ms;
 +#endif
 +  }
++  // ha-voice-preview audio lab: while set, start requests are ignored (benchmark clips must not run commands)
++  void set_inhibit(bool inhibit) { this->inhibit_ = inhibit; }
++  bool is_inhibited() const { return this->inhibit_; }
  
    void set_noise_suppression_level(uint8_t noise_suppression_level) {
      this->noise_suppression_level_ = noise_suppression_level;
-@@ -403,6 +424,9 @@
+@@ -403,6 +427,10 @@
    bool udp_socket_running_{false};
  #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
    bool wake_word_audio_requested_{false};
 +  bool always_buffer_{true};       // ha-voice-preview pre-roll patch
 +  uint32_t preroll_margin_ms_{800};  // audio replayed from before the detection (detection lags the command)
 +  bool vad_enabled_{false};          // last value sent to micro_wake_word; false forces the first update
++  bool inhibit_{false};              // audio lab
    bool wake_word_audio_buffering_{false};
    bool start_with_detection_{false};
    bool streaming_before_response_{false};
@@ -51,7 +55,7 @@
      return (this->wake_word_audio_buffer_duration_ + WAKE_WORD_AUDIO_HEADROOM_MS) * SAMPLE_RATE_HZ / 1000 *
             sizeof(int16_t);
    }
-@@ -450,7 +450,28 @@
+@@ -450,8 +450,29 @@
        msg.audio_settings = std::move(audio_settings);
        msg.wake_word_phrase = StringRef(this->wake_word_);
  #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
@@ -60,7 +64,7 @@
 +        // Pre-roll patch: HA did not ask for wake word audio. Keep only what was captured since the
 +        // detection (plus a small margin for detection latency) and send it as ordinary command audio.
 +        // Without a detection (button press, continued conversation) the buffer is emptied as before.
-+        const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
+         const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
 +        // Clamped to the configured buffer duration, so at least the ring buffer's headroom stays free
 +        // for live audio while HA starts the run (a full ring drops the newest audio, not the oldest).
 +        uint32_t preroll_ms =
@@ -78,9 +82,10 @@
 +                   buffered / bytes_per_ms);
 +        }
 +      } else if (this->wake_word_audio_buffering_) {
-         const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
++        const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
          // Audio from after the detection belongs to the command, not the wake word
          const size_t command_bytes =
+             this->start_with_detection_ ? (millis() - this->detection_.detected_at) * bytes_per_ms : 0;
 @@ -491,6 +512,12 @@
        this->set_timeout(RESET_CONVERSATION_TIMEOUT_ID, this->conversation_timeout_,
                          [this]() { this->reset_conversation_id(); });
@@ -94,7 +99,18 @@
        this->streaming_before_response_ = this->start_with_detection_;
        if (this->start_with_detection_) {
          this->start_with_detection_ = false;
-@@ -1407,7 +1434,18 @@
+@@ -882,6 +909,10 @@
+ }
+ 
+ void VoiceAssistant::request_start(bool continuous, bool silence_detection) {
++  if (this->inhibit_) {
++    ESP_LOGI(TAG, "Start ignored: audio lab is running");
++    return;
++  }
+   if (this->api_client_ == nullptr) {
+     ESP_LOGE(TAG, "No API client connected");
+     this->set_state_(State::IDLE, State::IDLE);
+@@ -1407,7 +1438,18 @@
  
  #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
  void VoiceAssistant::update_wake_word_audio_() {
@@ -114,7 +130,7 @@
    if (active == this->wake_word_audio_buffering_) {
      return;
    }
-@@ -1423,6 +1461,7 @@
+@@ -1423,6 +1465,7 @@
        // Detect wake words without verification rather than retry large allocations every loop
        ESP_LOGE(TAG, "Not enough memory for wake word audio");
        this->wake_word_audio_requested_ = false;
@@ -122,7 +138,7 @@
        return;
      }
      // The IDLE branch of loop() starts the microphone while microWakeWord runs
-@@ -1438,11 +1477,6 @@
+@@ -1438,11 +1481,6 @@
      ESP_LOGD(TAG, "Stopped buffering wake word audio");
    }
    this->wake_word_audio_buffering_ = active;

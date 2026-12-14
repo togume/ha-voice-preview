@@ -909,6 +909,10 @@ void VoiceAssistant::start_streaming(struct sockaddr_storage *addr, uint16_t por
 }
 
 void VoiceAssistant::request_start(bool continuous, bool silence_detection) {
+  if (this->inhibit_) {
+    ESP_LOGI(TAG, "Start ignored: audio lab is running");
+    return;
+  }
   if (this->api_client_ == nullptr) {
     ESP_LOGE(TAG, "No API client connected");
     this->set_state_(State::IDLE, State::IDLE);

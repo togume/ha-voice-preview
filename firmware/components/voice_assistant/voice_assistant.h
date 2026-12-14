@@ -235,6 +235,9 @@ class VoiceAssistant final : public Component {
     this->preroll_margin_ms_ = margin_ms;
 #endif
   }
+  // ha-voice-preview audio lab: while set, start requests are ignored (benchmark clips must not run commands)
+  void set_inhibit(bool inhibit) { this->inhibit_ = inhibit; }
+  bool is_inhibited() const { return this->inhibit_; }
 
   void set_noise_suppression_level(uint8_t noise_suppression_level) {
     this->noise_suppression_level_ = noise_suppression_level;
@@ -427,6 +430,7 @@ class VoiceAssistant final : public Component {
   bool always_buffer_{true};       // ha-voice-preview pre-roll patch
   uint32_t preroll_margin_ms_{800};  // audio replayed from before the detection (detection lags the command)
   bool vad_enabled_{false};          // last value sent to micro_wake_word; false forces the first update
+  bool inhibit_{false};              // audio lab
   bool wake_word_audio_buffering_{false};
   bool start_with_detection_{false};
   bool streaming_before_response_{false};
