@@ -3,8 +3,10 @@ and the Mac microphone at the same time, for each pass of XMOS tap settings.
 
     python lab/bench.py <session_dir> [--label ac_on] [--passes agc:ns,ic:aec] [--quick]
 
-Plays the household's own wake word recordings (positives and near-misses) and macOS-voice
-commands with known text. The device runs in audio-lab mode, so nothing reaches Home
+The Mac stands in for the person talking. Its own mic sits next to its speaker, so it is a
+playback check only, never a fair mic comparison: every result that matters compares the
+Voice PE's taps with each other. Plays the household's own wake word recordings (positives
+and near-misses) and macOS-voice commands with known text. The device runs in audio-lab mode, so nothing reaches Home
 Assistant as a real command. Analysis is separate: lab/analyze.py <session_dir>.
 """
 

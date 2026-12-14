@@ -179,7 +179,8 @@ def part_report(session):
             sr = [r for r in stt.get(p, []) if r["source"] == src]
             w = f"{np.mean([r['wer'] for r in sr])*100:.0f}%" if sr else "-"
             dev = f"{ev[0]}/{ev[1]}" if src.startswith("dev_ch1") else ""
-            lines.append(f"| {p} | {src} | {hit} | {fa} | {snr} | {w} | {dev} |")
+            shown = "mac (beside the speaker: playback check only, not a mic comparison)" if src == "mac" else src
+            lines.append(f"| {p} | {shown} | {hit} | {fa} | {snr} | {w} | {dev} |")
     lines += ["", "STT errors (first 12):"]
     for p, rows in stt.items():
         for r in [r for r in rows if r["wer"] > 0][:12]:
