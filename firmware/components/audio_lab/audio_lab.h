@@ -41,6 +41,7 @@ class AudioLab : public Component {
   void reply_(const struct sockaddr_storage &to, socklen_t to_len, const std::string &text);
   void start_streaming_(const struct sockaddr_storage &from, socklen_t from_len, uint16_t port);
   void stop_streaming_(const char *reason);
+  static bool is_private_ipv4_(const struct sockaddr_storage &addr);
   void send_audio_();
 
   microphone::Microphone *mic_{nullptr};
@@ -61,6 +62,8 @@ class AudioLab : public Component {
   std::atomic<uint32_t> bytes_since_stage_{0};
   uint32_t stage_changed_ms_{0};
   bool stage_watch_{false};
+  bool stages_changed_{false};
+  uint32_t session_start_ms_{0};
 };
 
 }  // namespace esphome::audio_lab

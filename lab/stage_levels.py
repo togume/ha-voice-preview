@@ -24,5 +24,5 @@ try:
         dbfs = [20 * np.log10(max(np.sqrt(np.mean(a[:, c].astype(np.float64) ** 2)), 1) / 2**31) for c in (0, 1)]
         print(f"  {name:4} ch0 {dbfs[0]:6.1f} dBFS  ch1 {dbfs[1]:6.1f} dBFS  ({len(a)/16000:.1f}s, missing {missing})")
 finally:
-    print(lab.stage(4, 3))  # factory: ch0 AGC, ch1 NS
-    print(lab.stop())
+    print(lab.stop())  # the device restores factory stages (ch0 AGC, ch1 NS) on stop
+    print(lab.cmd("ping"))

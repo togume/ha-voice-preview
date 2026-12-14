@@ -72,6 +72,11 @@ class Lab:
         self._thread = threading.Thread(target=self._rx, daemon=True)
         self._thread.start()
         reply = self.cmd(f"start {port}")
+        if reply != "started":
+            self._stop.set()
+            self._thread.join()
+            self.data.close()
+            raise RuntimeError(f"device refused to start: {reply}")
         self._pinger = threading.Thread(target=self._ping_loop, daemon=True)
         self._pinger.start()
         return reply

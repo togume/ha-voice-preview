@@ -1,12 +1,9 @@
 --- a/voice_assistant/voice_assistant.h
 +++ b/voice_assistant/voice_assistant.h
-@@ -212,8 +212,32 @@
-     return this->wake_word_audio_requested_ && (this->api_client_ != nullptr);
- #else
-     return false;
-+#endif
-+  }
-+
+@@ -215,6 +215,39 @@
+ #endif
+   }
+ 
 +  // ha-voice-preview patch ("pre-roll"): keep buffering microphone audio even when Home Assistant
 +  // did not ask for wake word audio, and replay the audio captured after a microWakeWord detection
 +  // as ordinary command audio. Lets the command follow the wake word without a pause.
@@ -20,20 +17,30 @@
 +  void set_always_buffer(bool always_buffer) {
 +#ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
 +    this->always_buffer_ = always_buffer;
- #endif
-   }
++#endif
++  }
 +  void set_preroll_margin(uint32_t margin_ms) {
 +#ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
 +    this->preroll_margin_ms_ = margin_ms;
 +#endif
 +  }
 +  // ha-voice-preview audio lab: while set, start requests are ignored (benchmark clips must not run commands)
-+  void set_inhibit(bool inhibit) { this->inhibit_ = inhibit; }
++  // Also blocks continued conversations (including HA-initiated start_conversation) and ends a running pipeline.
++  void set_inhibit(bool inhibit) {
++    this->inhibit_ = inhibit;
++    if (inhibit) {
++      this->continue_conversation_ = false;
++      if (this->state_ != State::IDLE) {
++        this->request_stop();
++      }
++    }
++  }
 +  bool is_inhibited() const { return this->inhibit_; }
- 
++
    void set_noise_suppression_level(uint8_t noise_suppression_level) {
      this->noise_suppression_level_ = noise_suppression_level;
-@@ -403,6 +427,10 @@
+   }
+@@ -403,6 +436,10 @@
    bool udp_socket_running_{false};
  #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
    bool wake_word_audio_requested_{false};
@@ -55,7 +62,7 @@
      return (this->wake_word_audio_buffer_duration_ + WAKE_WORD_AUDIO_HEADROOM_MS) * SAMPLE_RATE_HZ / 1000 *
             sizeof(int16_t);
    }
-@@ -450,8 +450,29 @@
+@@ -450,7 +450,28 @@
        msg.audio_settings = std::move(audio_settings);
        msg.wake_word_phrase = StringRef(this->wake_word_);
  #ifdef USE_VOICE_ASSISTANT_WAKE_WORD_AUDIO
@@ -64,7 +71,7 @@
 +        // Pre-roll patch: HA did not ask for wake word audio. Keep only what was captured since the
 +        // detection (plus a small margin for detection latency) and send it as ordinary command audio.
 +        // Without a detection (button press, continued conversation) the buffer is emptied as before.
-         const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
++        const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
 +        // Clamped to the configured buffer duration, so at least the ring buffer's headroom stays free
 +        // for live audio while HA starts the run (a full ring drops the newest audio, not the oldest).
 +        uint32_t preroll_ms =
@@ -82,10 +89,9 @@
 +                   buffered / bytes_per_ms);
 +        }
 +      } else if (this->wake_word_audio_buffering_) {
-+        const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
+         const size_t bytes_per_ms = SAMPLE_RATE_HZ / 1000 * sizeof(int16_t);
          // Audio from after the detection belongs to the command, not the wake word
          const size_t command_bytes =
-             this->start_with_detection_ ? (millis() - this->detection_.detected_at) * bytes_per_ms : 0;
 @@ -491,6 +512,12 @@
        this->set_timeout(RESET_CONVERSATION_TIMEOUT_ID, this->conversation_timeout_,
                          [this]() { this->reset_conversation_id(); });
@@ -99,6 +105,15 @@
        this->streaming_before_response_ = this->start_with_detection_;
        if (this->start_with_detection_) {
          this->start_with_detection_ = false;
+@@ -677,7 +704,7 @@
+         break;
+       }
+ #endif
+-      if (this->continue_conversation_) {
++      if (this->continue_conversation_ && !this->inhibit_) {
+         this->set_state_(State::START_MICROPHONE, State::START_PIPELINE);
+       } else {
+         this->set_state_(State::IDLE, State::IDLE);
 @@ -882,6 +909,10 @@
  }
  

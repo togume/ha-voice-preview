@@ -236,7 +236,16 @@ class VoiceAssistant final : public Component {
 #endif
   }
   // ha-voice-preview audio lab: while set, start requests are ignored (benchmark clips must not run commands)
-  void set_inhibit(bool inhibit) { this->inhibit_ = inhibit; }
+  // Also blocks continued conversations (including HA-initiated start_conversation) and ends a running pipeline.
+  void set_inhibit(bool inhibit) {
+    this->inhibit_ = inhibit;
+    if (inhibit) {
+      this->continue_conversation_ = false;
+      if (this->state_ != State::IDLE) {
+        this->request_stop();
+      }
+    }
+  }
   bool is_inhibited() const { return this->inhibit_; }
 
   void set_noise_suppression_level(uint8_t noise_suppression_level) {

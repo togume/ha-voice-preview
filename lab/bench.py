@@ -99,8 +99,6 @@ class MacRecorder:
 
 def run_pass(lab, items, ch0, ch1, out):
     print(f"== pass ch0={ch0} ch1={ch1}")
-    lab.stage(STAGES[ch0], STAGES[ch1])
-    time.sleep(1.0)
     mac = MacRecorder()
     lab.start()
     mac.start()
@@ -108,7 +106,11 @@ def run_pass(lab, items, ch0, ch1, out):
     while not lab._chunks:
         time.sleep(0.005)
     dev_t0 = time.time() - 1400 / 8 / 16000
-    time.sleep(2.0)  # room noise lead-in
+    # stages can only change while streaming (the device restores factory stages when the stream ends)
+    reply = lab.stage(STAGES[ch0], STAGES[ch1])
+    if f"ch0={ch0} ch1={ch1}" not in reply:
+        raise SystemExit(f"stage change failed: {reply}")
+    time.sleep(3.0)  # XMOS settles; room noise lead-in
     played = []
     for k, it in enumerate(items):
         t = time.time()
@@ -160,9 +162,10 @@ def main():
             run_pass(lab, items, ch0, ch1, d)
     finally:
         try:
-            print(lab.stage(4, 3), "(factory restored)")
+            lab.cmd("stop")  # idempotent; the device restores factory stages and the voice assistant
+            print(lab.cmd("ping"), "(after stop)")
         except Exception as e:  # noqa: BLE001
-            print("could not restore factory stages:", e)
+            print("could not reach the device to stop; it stops by itself 20 s after the last ping:", e)
 
 
 if __name__ == "__main__":

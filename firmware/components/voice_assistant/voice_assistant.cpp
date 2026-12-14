@@ -704,7 +704,7 @@ void VoiceAssistant::loop() {
         break;
       }
 #endif
-      if (this->continue_conversation_) {
+      if (this->continue_conversation_ && !this->inhibit_) {
         this->set_state_(State::START_MICROPHONE, State::START_PIPELINE);
       } else {
         this->set_state_(State::IDLE, State::IDLE);
