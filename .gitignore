@@ -10,3 +10,10 @@ secrets.yaml
 stt-test/
 
 .DS_Store
+
+# Claude Code worktrees
+.claude/
+
+# Python bytecode
+__pycache__/
+*.pyc
