@@ -110,7 +110,7 @@ def part_wake(session):
 
 
 def words(t):
-    t = t.lower().replace("%", " percent")
+    t = t.lower().replace("%", " percent").replace("per cent", "percent")
     t = re.sub(r"\b50\b", "fifty", re.sub(r"\b20\b", "twenty", t))
     return re.findall(r"[a-z']+", t)
 

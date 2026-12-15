@@ -13,6 +13,10 @@ DATA=/Users/togume/Projects/oss_projects/ha-voice-preview-training
 LABEL="${1:?usage: lab/run.sh <label> [--quick]}"; shift || true
 SESSION="$DATA/lab_sessions/$(date +%Y%m%d_%H%M)_$LABEL"
 
+# Fixed playback level so sessions are comparable; the user's volume comes back afterwards
+OLD_VOL=$(osascript -e 'output volume of (get volume settings)')
+trap 'osascript -e "set volume output volume $OLD_VOL"' EXIT
+osascript -e 'set volume output volume 70'
 uv run --quiet --no-project --with numpy --with sounddevice python -I "$HERE/bench.py" "$SESSION" --label "$LABEL" "$@"
 "$DATA/venv/mww/bin/python" "$HERE/analyze.py" "$SESSION" --part wake 2>&1 | grep -v -i 'warning\|tensorflow\|litert' || true
 uv run --quiet --no-project --with numpy --with sherpa-onnx python -I "$HERE/analyze.py" "$SESSION" --part stt
